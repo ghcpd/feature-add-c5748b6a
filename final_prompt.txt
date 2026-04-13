@@ -1,0 +1,61 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant code and tests, and implement the smallest correct patch.
+
+## Repository
+- Repo: pallets/flask
+- Local repo: /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo  (read & edit files here)
+- Docker container: bugbash-9fa6eddf  (test here, repo mounted at /repo)
+
+## Problem Statement
+After upgrading Flask to the latest version, I'm noticing that every single HTTP response from my app now includes a `Vary: Cookie` header, even on routes that have absolutely nothing to do with sessions or cookies.
+
+For example, I have a simple health check endpoint:
+
+```python
+@app.get('/health')
+def health():
+    return 'ok'
+```
+
+Before the upgrade, hitting `/health` would return just the plain response with no `Vary` header at all. Now it always comes back with `Vary: Cookie`. This is a real problem for us because we use a CDN and the `Vary: Cookie` header means the CDN can't cache any of our public pages anymore. Our cache hit rate dropped from ~95% to nearly 0% overnight and we had a spike in origin traffic.
+
+I double-checked and my code hasn't changed. I'm not using the session or reading cookies anywhere in these endpoints. I tried creating a brand new minimal Flask app with just one route that returns a string, and even that gets `Vary: Cookie` on every response.
+
+I also noticed that if I check the session's `accessed` attribute after a request, it shows `True` even when my view function never touched the session. It's like something is internally reading the session on every request even when the application doesn't need it.
+
+I'm running Python 3.10 on Ubuntu 22.04. I wonder if maybe a dependency update (Werkzeug?) changed how the cookie/vary headers work? Or maybe there was a change in how the session cookie middleware integrates? Not really sure where to look.
+
+This is a pretty serious regression for anyone relying on HTTP caching. Would appreciate a fix or at least a workaround.
+
+## Setup (if needed)
+```bash
+docker exec bugbash-9fa6eddf bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-9fa6eddf bash -c "cd /repo && python3 -m pytest tests/test_basic.py::test_session_accessed tests/test_basic.py::test_session_vary_cookie -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the local repo at /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Write a Verification Test**: Write a small focused test that reproduces the bug.
+   - The test should FAIL on the current code and PASS after your fix.
+   - Run the test to confirm it fails.
+4. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo.
+5. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-9fa6eddf bash -c "cd /repo && python3 -m pytest tests/test_basic.py::test_session_accessed tests/test_basic.py::test_session_vary_cookie -xvs"
+6. **Iterate** until all tests pass.
+7. **Remove Your Verification Test**: Revert ALL test changes.
+   Use `git checkout -- <test_file>` in /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo to revert each test file.
+8. **Final Patch**: Run `cd /tmp/bugbash_feature-add-c5748b6a_claude-sonnet-4.6_ndmo9c9t/repo && git diff` to output the final patch
+   (bug fix only, no test additions).
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- The verification test is for development only — remove it before the final patch.
+- Ensure ALL existing tests still pass.
